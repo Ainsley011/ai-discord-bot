@@ -1,3 +1,7 @@
+# Discord.py - The main library for interacting with Discord's API
+# Includes support for slash commands (app_commands)
 discord.py>=2.3.0
-openai>=1.0.0
+
+# Python-dotenv - Loads environment variables from .env files
+# Keeps sensitive data like tokens out of source code
 python-dotenv>=1.0.0
