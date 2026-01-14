@@ -9,3 +9,7 @@ python-dotenv>=1.0.0
 # OpenAI - Official Python client for OpenAI's API
 # Used for AI-powered responses with GPT models
 openai>=1.0.0
+
+# Flask - Web framework for the admin dashboard
+# Used to create a web interface for bot management
+flask>=3.0.0

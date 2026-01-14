@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+<h1 class="page-title">Dashboard Overview</h1>
+
+<div class="stats-grid">
+    <div class="stat-card">
+        <h3>Commands Used Today</h3>
+        <div class="value">{{ stats.uses_today }}</div>
+    </div>
+
+    <div class="stat-card">
+        <h3>Total Servers</h3>
+        <div class="value">{{ stats.total_servers }}</div>
+    </div>
+
+    <div class="stat-card premium">
+        <h3>Premium Servers</h3>
+        <div class="value">{{ stats.premium_servers }}</div>
+    </div>
+
+    <div class="stat-card success">
+        <h3>Available Keys</h3>
+        <div class="value">{{ unused_keys }}</div>
+    </div>
+</div>
+
+<div class="two-col">
+    <div class="card">
+        <div class="card-header">
+            <h2>Top Servers Today</h2>
+        </div>
+        <div class="card-body">
+            {% if top_usage %}
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Server ID</th>
+                            <th>Uses</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for guild_id, count in top_usage %}
+                        <tr>
+                            <td><code>{{ guild_id }}</code></td>
+                            <td>{{ count }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            {% else %}
+                <div class="empty-state">
+                    <p>No usage data for today yet</p>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h2>Premium Servers</h2>
+            <a href="{{ url_for('premium') }}" class="btn btn-small btn-primary">Manage</a>
+        </div>
+        <div class="card-body">
+            {% if premium_servers %}
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Server ID</th>
+                            <th>Activated</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for guild_id, activated_at in premium_servers[:5] %}
+                        <tr>
+                            <td><code>{{ guild_id }}</code></td>
+                            <td>{{ activated_at[:10] if activated_at else 'N/A' }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                {% if premium_servers|length > 5 %}
+                <p style="padding: 1rem; color: #666; text-align: center;">
+                    And {{ premium_servers|length - 5 }} more...
+                </p>
+                {% endif %}
+            {% else %}
+                <div class="empty-state">
+                    <p>No premium servers yet</p>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h2>Quick Actions</h2>
+    </div>
+    <div class="card-body">
+        <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
+            <a href="{{ url_for('premium') }}" class="btn btn-primary">Add Premium Key</a>
+            <a href="{{ url_for('servers') }}" class="btn btn-success">View All Servers</a>
+        </div>
+    </div>
+</div>
+{% endblock %}
