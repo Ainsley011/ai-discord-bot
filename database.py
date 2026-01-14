@@ -119,6 +119,16 @@ class Database:
         conn.commit()
         conn.close()
 
+    def reset_all_usage(self):
+        """Reset all usage counts (called at midnight UTC for cleanup)."""
+        conn = self._get_connection()
+        cursor = conn.cursor()
+        today = self._get_today()
+        # Delete records from previous days to save space
+        cursor.execute("DELETE FROM usage WHERE date < ?", (today,))
+        conn.commit()
+        conn.close()
+
     # ----- Premium Management -----
     def is_premium(self, guild_id: int) -> bool:
         """Check if a server has premium."""

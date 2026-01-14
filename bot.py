@@ -6,14 +6,17 @@ A simple Discord bot using discord.py that demonstrates:
 - Environment variable configuration
 - Basic bot setup with intents
 - OpenAI integration for AI-powered responses
+- Usage tracking with daily limits per server
 """
 
 import discord
 from discord import app_commands
-from discord.ext import commands
+from discord.ext import commands, tasks
 import os
+from datetime import datetime, time, timezone
 from dotenv import load_dotenv
 from openai import OpenAI
+from database import Database
 
 # ============================================================
 # CONFIGURATION
@@ -33,6 +36,13 @@ OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
 # Initialize OpenAI client
 # This will be used to make API calls to GPT models
 openai_client = OpenAI(api_key=OPENAI_API_KEY) if OPENAI_API_KEY else None
+
+# Usage limits
+DAILY_FREE_LIMIT = 20  # Free servers get 20 AI uses per day
+PREMIUM_LINK = "https://your-premium-link.com"  # Link to premium upgrade page
+
+# Initialize database for usage tracking
+db = Database()
 
 # ============================================================
 # BOT SETUP
@@ -71,6 +81,27 @@ async def on_ready():
 
     print("-" * 40)
     print("Bot is ready to receive commands!")
+
+    # Start the daily reset task
+    if not daily_reset.is_running():
+        daily_reset.start()
+
+
+# ============================================================
+# BACKGROUND TASKS
+# ============================================================
+
+@tasks.loop(time=time(hour=0, minute=0, tzinfo=timezone.utc))
+async def daily_reset():
+    """
+    Runs at midnight UTC every day to clean up old usage records.
+    The database automatically handles daily resets by tracking dates,
+    but this cleans up old data to save storage space.
+    """
+    print(f"[{datetime.now(timezone.utc)}] Running daily usage cleanup...")
+    db.reset_all_usage()
+    print("Daily cleanup complete!")
+
 
 # ============================================================
 # SLASH COMMANDS
@@ -117,6 +148,23 @@ async def ask(interaction: discord.Interaction, question: str):
         )
         return
 
+    # Check usage limits (skip for premium servers)
+    if not db.is_premium(interaction.guild_id):
+        current_usage = db.get_usage(interaction.guild_id)
+        if current_usage >= DAILY_FREE_LIMIT:
+            await interaction.response.send_message(
+                embed=discord.Embed(
+                    title="Daily Limit Reached!",
+                    description=(
+                        f"This server has used all **{DAILY_FREE_LIMIT}** free AI requests for today.\n\n"
+                        f"Upgrade to premium for unlimited access:\n{PREMIUM_LINK}\n\n"
+                        "Limits reset at midnight UTC."
+                    ),
+                    color=discord.Color.orange()
+                )
+            )
+            return
+
     # Defer the response - this shows "thinking..." to the user
     # Use defer() when your response might take more than 3 seconds
     await interaction.response.defer(thinking=True)
@@ -142,6 +190,10 @@ async def ask(interaction: discord.Interaction, question: str):
         # Extract the AI's response text
         ai_response = response.choices[0].message.content
 
+        # Increment usage counter (only for non-premium servers)
+        if not db.is_premium(interaction.guild_id):
+            db.increment_usage(interaction.guild_id)
+
         # Create a nice embed for the response
         embed = discord.Embed(
             title="AI Response",
@@ -165,6 +217,46 @@ async def ask(interaction: discord.Interaction, question: str):
         error_embed.add_field(name="Error Details", value=str(e)[:100], inline=False)
 
         await interaction.followup.send(embed=error_embed)
+
+
+@bot.tree.command(name="usage", description="Check your server's remaining AI uses for today")
+async def usage(interaction: discord.Interaction):
+    """
+    Shows the server's current usage and remaining AI requests.
+
+    Premium servers get unlimited uses, free servers are limited
+    to DAILY_FREE_LIMIT uses per day.
+    """
+    # Check if server has premium
+    if db.is_premium(interaction.guild_id):
+        embed = discord.Embed(
+            title="Premium Server",
+            description="This server has **unlimited** AI uses!",
+            color=discord.Color.gold()
+        )
+        embed.set_footer(text="Thank you for supporting us!")
+    else:
+        # Get current usage for free servers
+        current_usage = db.get_usage(interaction.guild_id)
+        remaining = max(0, DAILY_FREE_LIMIT - current_usage)
+
+        # Create progress bar
+        filled = int((current_usage / DAILY_FREE_LIMIT) * 10)
+        bar = "█" * filled + "░" * (10 - filled)
+
+        embed = discord.Embed(
+            title="Daily Usage",
+            description=(
+                f"**Used today:** {current_usage}/{DAILY_FREE_LIMIT}\n"
+                f"**Remaining:** {remaining}\n\n"
+                f"[{bar}]\n\n"
+                f"Want unlimited? Upgrade to premium:\n{PREMIUM_LINK}"
+            ),
+            color=discord.Color.blue() if remaining > 5 else discord.Color.orange()
+        )
+        embed.set_footer(text="Resets at midnight UTC")
+
+    await interaction.response.send_message(embed=embed)
 
 
 # ============================================================
