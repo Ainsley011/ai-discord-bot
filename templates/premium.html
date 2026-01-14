@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+
+{% block title %}Premium Management{% endblock %}
+
+{% block content %}
+<h1 class="page-title">Premium Management</h1>
+
+<div class="two-col">
+    <div class="card">
+        <div class="card-header">
+            <h2>Add Single Key</h2>
+        </div>
+        <div class="card-body">
+            <form method="POST" action="{{ url_for('add_key') }}">
+                <div class="form-inline">
+                    <div class="form-group">
+                        <label for="key">Premium Key</label>
+                        <input type="text" id="key" name="key" placeholder="PREMIUM-XXXX-XXXX" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Add Key</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h2>Generate Keys</h2>
+        </div>
+        <div class="card-body">
+            <form method="POST" action="{{ url_for('generate_keys') }}">
+                <div class="form-inline">
+                    <div class="form-group">
+                        <label for="prefix">Prefix</label>
+                        <input type="text" id="prefix" name="prefix" value="PREMIUM" placeholder="PREMIUM">
+                    </div>
+                    <div class="form-group">
+                        <label for="count">Count</label>
+                        <input type="number" id="count" name="count" value="5" min="1" max="50">
+                    </div>
+                    <button type="submit" class="btn btn-success">Generate</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h2>Add Premium to Server</h2>
+    </div>
+    <div class="card-body">
+        <form method="POST" action="{{ url_for('add_premium_server') }}">
+            <div class="form-inline">
+                <div class="form-group">
+                    <label for="guild_id">Server ID</label>
+                    <input type="text" id="guild_id" name="guild_id" placeholder="123456789012345678" required>
+                </div>
+                <button type="submit" class="btn btn-primary">Add Premium</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h2>Premium Keys</h2>
+    </div>
+    <div class="card-body">
+        {% if keys %}
+            <table>
+                <thead>
+                    <tr>
+                        <th>Key</th>
+                        <th>Status</th>
+                        <th>Used By</th>
+                        <th>Used At</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for key, used, used_by, used_at in keys %}
+                    <tr>
+                        <td><code class="key-display">{{ key }}</code></td>
+                        <td>
+                            {% if used %}
+                                <span class="badge badge-used">Used</span>
+                            {% else %}
+                                <span class="badge badge-available">Available</span>
+                            {% endif %}
+                        </td>
+                        <td>{% if used_by %}<code>{{ used_by }}</code>{% else %}-{% endif %}</td>
+                        <td>{{ used_at[:10] if used_at else '-' }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        {% else %}
+            <div class="empty-state">
+                <p>No premium keys yet. Add one above!</p>
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h2>Premium Servers</h2>
+    </div>
+    <div class="card-body">
+        {% if premium_servers %}
+            <table>
+                <thead>
+                    <tr>
+                        <th>Server ID</th>
+                        <th>Activated</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for guild_id, activated_at in premium_servers %}
+                    <tr>
+                        <td><code>{{ guild_id }}</code></td>
+                        <td>{{ activated_at[:10] if activated_at else 'N/A' }}</td>
+                        <td>
+                            <form method="POST" action="{{ url_for('remove_premium', guild_id=guild_id) }}" style="display: inline;">
+                                <button type="submit" class="btn btn-small btn-danger" onclick="return confirm('Remove premium from this server?')">Remove</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        {% else %}
+            <div class="empty-state">
+                <p>No premium servers yet</p>
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

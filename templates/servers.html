@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+
+{% block title %}Servers{% endblock %}
+
+{% block content %}
+<h1 class="page-title">All Servers</h1>
+
+<div class="card">
+    <div class="card-header">
+        <h2>Servers Using the Bot</h2>
+    </div>
+    <div class="card-body">
+        {% if servers %}
+            <table>
+                <thead>
+                    <tr>
+                        <th>Server ID</th>
+                        <th>Uses Today</th>
+                        <th>Last Active</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for guild_id, count, date, is_premium in servers %}
+                    <tr>
+                        <td><code>{{ guild_id }}</code></td>
+                        <td>{{ count }}</td>
+                        <td>{{ date }}</td>
+                        <td>
+                            {% if is_premium %}
+                                <span class="badge badge-premium">Premium</span>
+                            {% else %}
+                                <span class="badge badge-free">Free</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        {% else %}
+            <div class="empty-state">
+                <p>No servers have used the bot yet</p>
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+{% if additional_premium %}
+<div class="card">
+    <div class="card-header">
+        <h2>Premium Servers (Inactive Today)</h2>
+    </div>
+    <div class="card-body">
+        <table>
+            <thead>
+                <tr>
+                    <th>Server ID</th>
+                    <th>Activated</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for guild_id, activated_at in additional_premium %}
+                <tr>
+                    <td><code>{{ guild_id }}</code></td>
+                    <td>{{ activated_at[:10] if activated_at else 'N/A' }}</td>
+                    <td><span class="badge badge-premium">Premium</span></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
