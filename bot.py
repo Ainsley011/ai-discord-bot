@@ -343,6 +343,254 @@ async def activate(interaction: discord.Interaction, key: str):
         await interaction.response.send_message(embed=embed, ephemeral=True)
 
 
+@bot.tree.command(name="summarize", description="Summarize the last 50 messages in this channel")
+async def summarize(interaction: discord.Interaction):
+    """
+    Fetches the last 50 messages and provides an AI summary.
+    Useful for catching up on conversations.
+    """
+    # Check if OpenAI is configured
+    if not openai_client:
+        await interaction.response.send_message(
+            embed=discord.Embed(
+                title="Configuration Error",
+                description="OpenAI API key is not configured.",
+                color=discord.Color.red()
+            )
+        )
+        return
+
+    # Check usage limits (skip for premium servers)
+    if not db.is_premium(interaction.guild_id):
+        current_usage = db.get_usage(interaction.guild_id)
+        if current_usage >= DAILY_FREE_LIMIT:
+            await interaction.response.send_message(
+                embed=discord.Embed(
+                    title="Daily Limit Reached!",
+                    description=(
+                        f"This server has used all **{DAILY_FREE_LIMIT}** free AI requests for today.\n\n"
+                        f"Upgrade to premium for unlimited access:\n{PREMIUM_LINK}"
+                    ),
+                    color=discord.Color.orange()
+                )
+            )
+            return
+
+    # Defer while fetching and processing
+    await interaction.response.defer(thinking=True)
+
+    try:
+        # Fetch last 50 messages from the channel
+        messages = []
+        async for msg in interaction.channel.history(limit=50):
+            if not msg.author.bot:  # Skip bot messages
+                messages.append(f"{msg.author.display_name}: {msg.content}")
+
+        messages.reverse()  # Put in chronological order
+
+        if not messages:
+            await interaction.followup.send(
+                embed=discord.Embed(
+                    title="No Messages",
+                    description="No recent messages found to summarize.",
+                    color=discord.Color.orange()
+                )
+            )
+            return
+
+        conversation = "\n".join(messages)
+
+        # Call OpenAI to summarize
+        response = openai_client.chat.completions.create(
+            model="gpt-3.5-turbo",
+            messages=[
+                {
+                    "role": "system",
+                    "content": "Summarize this Discord conversation concisely. Highlight key points, decisions, and topics discussed. Keep it brief and easy to read."
+                },
+                {
+                    "role": "user",
+                    "content": conversation
+                }
+            ],
+            max_tokens=500
+        )
+
+        summary = response.choices[0].message.content
+
+        # Increment usage
+        if not db.is_premium(interaction.guild_id):
+            db.increment_usage(interaction.guild_id)
+
+        embed = discord.Embed(
+            title="Channel Summary",
+            description=summary,
+            color=discord.Color.purple()
+        )
+        embed.set_footer(text=f"Summarized {len(messages)} messages")
+
+        await interaction.followup.send(embed=embed)
+
+    except Exception as e:
+        error_embed = discord.Embed(
+            title="Oops! Something went wrong",
+            description="I couldn't summarize the messages.",
+            color=discord.Color.red()
+        )
+        error_embed.add_field(name="Error", value=str(e)[:100], inline=False)
+        await interaction.followup.send(embed=error_embed)
+
+
+@bot.tree.command(name="explain", description="Get a simple explanation of any topic")
+@app_commands.describe(topic="The topic you want explained simply")
+async def explain(interaction: discord.Interaction, topic: str):
+    """
+    Explains a topic in simple terms, like explaining to a 5-year-old.
+    Great for learning complex concepts.
+    """
+    # Check if OpenAI is configured
+    if not openai_client:
+        await interaction.response.send_message(
+            embed=discord.Embed(
+                title="Configuration Error",
+                description="OpenAI API key is not configured.",
+                color=discord.Color.red()
+            )
+        )
+        return
+
+    # Check usage limits
+    if not db.is_premium(interaction.guild_id):
+        current_usage = db.get_usage(interaction.guild_id)
+        if current_usage >= DAILY_FREE_LIMIT:
+            await interaction.response.send_message(
+                embed=discord.Embed(
+                    title="Daily Limit Reached!",
+                    description=(
+                        f"This server has used all **{DAILY_FREE_LIMIT}** free AI requests for today.\n\n"
+                        f"Upgrade to premium for unlimited access:\n{PREMIUM_LINK}"
+                    ),
+                    color=discord.Color.orange()
+                )
+            )
+            return
+
+    await interaction.response.defer(thinking=True)
+
+    try:
+        response = openai_client.chat.completions.create(
+            model="gpt-3.5-turbo",
+            messages=[
+                {
+                    "role": "system",
+                    "content": "Explain this like I'm 5 years old. Use simple words, fun analogies, and make it easy to understand. Keep it friendly and engaging."
+                },
+                {
+                    "role": "user",
+                    "content": topic
+                }
+            ],
+            max_tokens=800
+        )
+
+        explanation = response.choices[0].message.content
+
+        # Increment usage
+        if not db.is_premium(interaction.guild_id):
+            db.increment_usage(interaction.guild_id)
+
+        embed = discord.Embed(
+            title=f"Explaining: {topic}",
+            description=explanation,
+            color=discord.Color.teal()
+        )
+        embed.set_footer(text="Explained simply")
+
+        await interaction.followup.send(embed=embed)
+
+    except Exception as e:
+        error_embed = discord.Embed(
+            title="Oops! Something went wrong",
+            description="I couldn't explain that topic.",
+            color=discord.Color.red()
+        )
+        error_embed.add_field(name="Error", value=str(e)[:100], inline=False)
+        await interaction.followup.send(embed=error_embed)
+
+
+@bot.tree.command(name="translate", description="Translate text to another language (Premium only)")
+@app_commands.describe(text="The text to translate", language="Target language (e.g., Spanish, French, Japanese)")
+async def translate(interaction: discord.Interaction, text: str, language: str):
+    """
+    Translates text to a specified language.
+    This is a premium-only feature.
+    """
+    # Premium check first
+    if not db.is_premium(interaction.guild_id):
+        await interaction.response.send_message(
+            embed=discord.Embed(
+                title="⭐ Premium Feature",
+                description=(
+                    "Translation is a **premium-only** feature.\n\n"
+                    f"Upgrade to premium to unlock:\n{PREMIUM_LINK}\n\n"
+                    f"Have a key? Use `/activate key:YOUR_KEY`"
+                ),
+                color=discord.Color.gold()
+            )
+        )
+        return
+
+    # Check if OpenAI is configured
+    if not openai_client:
+        await interaction.response.send_message(
+            embed=discord.Embed(
+                title="Configuration Error",
+                description="OpenAI API key is not configured.",
+                color=discord.Color.red()
+            )
+        )
+        return
+
+    await interaction.response.defer(thinking=True)
+
+    try:
+        response = openai_client.chat.completions.create(
+            model="gpt-3.5-turbo",
+            messages=[
+                {
+                    "role": "system",
+                    "content": f"You are a translator. Translate the following text to {language}. Only respond with the translation, nothing else."
+                },
+                {
+                    "role": "user",
+                    "content": text
+                }
+            ],
+            max_tokens=1000
+        )
+
+        translation = response.choices[0].message.content
+
+        embed = discord.Embed(
+            title=f"Translation to {language}",
+            color=discord.Color.blue()
+        )
+        embed.add_field(name="Original", value=text, inline=False)
+        embed.add_field(name="Translation", value=translation, inline=False)
+        embed.set_footer(text="⭐ Premium Feature")
+
+        await interaction.followup.send(embed=embed)
+
+    except Exception as e:
+        error_embed = discord.Embed(
+            title="Oops! Something went wrong",
+            description="I couldn't translate that text.",
+            color=discord.Color.red()
+        )
+        error_embed.add_field(name="Error", value=str(e)[:100], inline=False)
+        await interaction.followup.send(embed=error_embed)
+
+
 # ============================================================
 # RUN THE BOT
 # ============================================================
