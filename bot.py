@@ -259,6 +259,90 @@ async def usage(interaction: discord.Interaction):
     await interaction.response.send_message(embed=embed)
 
 
+@bot.tree.command(name="premium", description="Check this server's premium status")
+async def premium(interaction: discord.Interaction):
+    """
+    Shows whether the server has premium status.
+    Premium servers get unlimited AI uses.
+    """
+    if db.is_premium(interaction.guild_id):
+        embed = discord.Embed(
+            title="⭐ Premium Active",
+            description=(
+                "This server has **premium status**!\n\n"
+                "**Benefits:**\n"
+                "• Unlimited AI requests\n"
+                "• No daily limits\n"
+                "• Priority support"
+            ),
+            color=discord.Color.gold()
+        )
+        embed.set_footer(text="Thank you for supporting us!")
+    else:
+        embed = discord.Embed(
+            title="Free Tier",
+            description=(
+                f"This server is on the **free tier**.\n\n"
+                f"**Current limits:**\n"
+                f"• {DAILY_FREE_LIMIT} AI requests per day\n"
+                f"• Resets at midnight UTC\n\n"
+                f"**Upgrade to premium:**\n"
+                f"{PREMIUM_LINK}\n\n"
+                f"Have a key? Use `/activate key:YOUR_KEY`"
+            ),
+            color=discord.Color.blue()
+        )
+
+    await interaction.response.send_message(embed=embed)
+
+
+@bot.tree.command(name="activate", description="Activate premium with a key")
+@app_commands.describe(key="Your premium activation key")
+async def activate(interaction: discord.Interaction, key: str):
+    """
+    Activate premium status for this server using a key.
+    Keys are one-time use and tied to a single server.
+    """
+    # Check if already premium
+    if db.is_premium(interaction.guild_id):
+        await interaction.response.send_message(
+            embed=discord.Embed(
+                title="Already Premium",
+                description="This server already has premium status!",
+                color=discord.Color.gold()
+            ),
+            ephemeral=True  # Only visible to the user
+        )
+        return
+
+    # Try to activate the key
+    if db.activate_premium(interaction.guild_id, key):
+        embed = discord.Embed(
+            title="⭐ Premium Activated!",
+            description=(
+                "Congratulations! This server now has **premium status**!\n\n"
+                "**You now have:**\n"
+                "• Unlimited AI requests\n"
+                "• No daily limits\n"
+                "• Priority support\n\n"
+                "Thank you for your support!"
+            ),
+            color=discord.Color.gold()
+        )
+        await interaction.response.send_message(embed=embed)
+    else:
+        embed = discord.Embed(
+            title="Invalid Key",
+            description=(
+                "That key is **invalid** or has **already been used**.\n\n"
+                "Please check your key and try again.\n\n"
+                f"Need a key? Get one here:\n{PREMIUM_LINK}"
+            ),
+            color=discord.Color.red()
+        )
+        await interaction.response.send_message(embed=embed, ephemeral=True)
+
+
 # ============================================================
 # RUN THE BOT
 # ============================================================
